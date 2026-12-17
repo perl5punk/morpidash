@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pi-dash · services</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c2330;
+    --border: #2d3646;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --up: #3fb950;
+    --degraded: #d29922;
+    --down: #f85149;
+    --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: .3px; }
+  header h1 .dot { color: var(--accent); }
+  .tsip { font-family: ui-monospace, monospace; font-size: 13px; color: var(--muted); background: var(--panel); border: 1px solid var(--border); padding: 3px 10px; border-radius: 999px; }
+  .pill { font-size: 13px; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--border); font-weight: 600; }
+  .pill.up { color: var(--up); border-color: var(--up); }
+  .pill.degraded { color: var(--degraded); border-color: var(--degraded); }
+  .pill.down { color: var(--down); border-color: var(--down); }
+  .spacer { flex: 1; }
+  #updated { color: var(--muted); font-size: 13px; }
+  #refresh { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  #refresh:hover { border-color: var(--accent); }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab {
+    background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 9px; padding: 7px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-color: var(--accent); background: #1f6feb22; }
+  .tab .count { color: inherit; opacity: .85; font-weight: 400; font-size: 12.5px; }
+
+  .hoststats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px; margin-bottom: 14px;
+  }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .stat .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .stat .v { font-size: 15px; font-weight: 600; margin-top: 2px; }
+  .stat .v small { color: var(--muted); font-weight: 400; }
+
+  .graph-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 6px; margin-bottom: 20px; }
+  .graph-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+  .graph-head .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .graph-head .now { font-size: 15px; font-weight: 700; color: var(--accent); }
+  .graph-head .avg { color: var(--muted); font-size: 13px; }
+  #cpuGraph { width: 100%; height: 110px; display: block; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    border-left-width: 4px;
+  }
+  .card.up { border-left-color: var(--up); }
+  .card.degraded { border-left-color: var(--degraded); }
+  .card.down { border-left-color: var(--down); }
+  .card.dim { opacity: .72; }
+
+  .card-top { display: flex; align-items: center; gap: 10px; }
+  .led { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .led.up { background: var(--up); box-shadow: 0 0 8px var(--up); }
+  .led.degraded { background: var(--degraded); box-shadow: 0 0 8px var(--degraded); }
+  .led.down { background: var(--down); box-shadow: 0 0 8px var(--down); }
+  .card h2 { font-size: 17px; margin: 0; }
+  .card .desc { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .hidden-note { color: var(--muted); font-size: 12px; font-style: italic; }
+
+  .url { font-family: ui-monospace, monospace; font-size: 13px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; word-break: break-all; }
+
+  .metrics { display: flex; flex-wrap: wrap; gap: 8px 14px; color: var(--muted); font-size: 12.5px; }
+  .metrics b { color: var(--text); font-weight: 600; }
+  .badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-family: ui-monospace, monospace; }
+  .badge.ok { color: var(--up); border-color: var(--up); }
+  .badge.warn { color: var(--degraded); border-color: var(--degraded); }
+  .badge.err { color: var(--down); border-color: var(--down); }
+
+  .card-actions { margin-top: auto; display: flex; gap: 8px; }
+  .btn {
+    flex: 1; text-align: center; padding: 8px 0; border-radius: 8px; font-size: 13.5px; font-weight: 600;
+    border: 1px solid var(--border); color: var(--text); background: var(--panel-2); cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); text-decoration: none; }
+  .btn.primary { background: #1f6feb33; border-color: #1f6feb; color: var(--accent); }
+  .btn.ghost { flex: 0 0 auto; padding: 8px 14px; color: var(--muted); }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  .ctable-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+  table.ctable { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ctable th {
+    text-align: left; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px;
+    padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  .ctable td { padding: 9px 12px; border-bottom: 1px solid #212a38; vertical-align: top; }
+  .ctable tr:last-child td { border-bottom: none; }
+  .ctable tr:hover td { background: #1c233066; }
+  .ctable .mono { font-family: ui-monospace, monospace; font-size: 12px; }
+  .ctable .name { font-weight: 600; }
+  .ctable .muted { color: var(--muted); }
+  .ctable .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-summary { color: var(--muted); font-size: 13px; margin: 0 2px 10px; }
+
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; font-size: 14px; }
+
+  footer { margin-top: 28px; color: var(--muted); font-size: 12.5px; text-align: center; }
+  .err-box { background: #f8514922; border: 1px solid var(--down); color: var(--down); border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>pi-dash<span class="dot"> · </span>services</h1>
+    <span class="tsip" id="tsip">…</span>
+    <span class="pill" id="summary">…</span>
+    <div class="spacer"></div>
+    <span id="updated"></span>
+    <button id="refresh" title="Refresh now">↻ Refresh</button>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="services">Services <span class="count" id="cntServices"></span></button>
+    <button class="tab" data-tab="hidden">Hidden <span class="count" id="cntHidden"></span></button>
+    <button class="tab" data-tab="containers">Containers <span class="count" id="cntContainers"></span></button>
+  </nav>
+
+  <div class="err-box" id="errbox"></div>
+
+  <div class="hoststats" id="hoststats"></div>
+
+  <div class="graph-panel">
+    <div class="graph-head">
+      <span class="k">CPU · last 30 min</span>
+      <span class="now" id="cpuNow">—</span>
+      <span class="avg" id="cpuAvg"></span>
+      <div class="spacer"></div>
+      <span class="avg" id="graphLegend">line = 15s samples</span>
+    </div>
+    <canvas id="cpuGraph"></canvas>
+  </div>
+
+  <div class="table-summary" id="listSummary"></div>
+  <div class="grid" id="grid"></div>
+  <div class="ctable-wrap" id="containers" style="display:none"></div>
+
+  <footer>pi-dash · auto-refresh every <span id="interval">…</span>s · <a href="/api/health" target="_blank">raw JSON</a></footer>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+let countdown = 0;
+let timer = null;
+let activeTab = localStorage.getItem('mp-tab') || 'services';
+let lastHealth = null;
+let lastHistory = null;
+let lastDocker = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function fmtUptime(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function fmtPct(v) { return v == null ? '—' : (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + '%'; }
+
+function fmtMb(mb) {
+  if (mb == null) return '—';
+  return mb >= 1024 ? (mb / 1024).toFixed(2) + ' GB' : Math.round(mb) + ' MB';
+}
+
+/* ---------- cpu history graph ---------- */
+
+function drawGraph() {
+  const cv = $('cpuGraph');
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || 600, h = cv.clientHeight || 110;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 30, padB = 16, padT = 4;
+  const plotW = w - padL - 6, plotH = h - padB - padT;
+  const X = (t) => padL + ((t - (Date.now() - 30 * 60000)) / (30 * 60000)) * plotW;
+  const Y = (v) => padT + (1 - v / 100) * plotH;
+
+  // grid lines at 0/25/50/75/100%
+  ctx.font = '10px ui-monospace, monospace';
+  ctx.textBaseline = 'middle';
+  for (const g of [0, 25, 50, 75, 100]) {
+    const y = Y(g);
+    ctx.strokeStyle = g === 0 ? '#2d3646' : '#20293a';
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - 6, y); ctx.stroke();
+    ctx.fillStyle = '#69768a';
+    ctx.textAlign = 'right';
+    ctx.fillText(g + '%', padL - 5, y);
+  }
+  // time labels
+  ctx.textAlign = 'left';
+  ctx.fillText('-30m', padL, h - 7);
+  ctx.textAlign = 'center';
+  ctx.fillText('-15m', padL + plotW / 2, h - 7);
+  ctx.textAlign = 'right';
+  ctx.fillText('now', w - 6, h - 7);
+
+  const pts = ((lastHistory && lastHistory.points) || []).filter((p) => p.cpu != null);
+  if (pts.length < 2) {
+    ctx.fillStyle = '#69768a';
+    ctx.textAlign = 'center';
+    ctx.fillText('collecting samples…', w / 2, h / 2 - 6);
+    return;
+  }
+  ctx.beginPath();
+  pts.forEach((p, i) => { const x = X(p.t), y = Y(p.cpu); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  // fill under the line
+  const last = pts[pts.length - 1];
+  ctx.lineTo(X(last.t), Y(0));
+  ctx.lineTo(X(pts[0].t), Y(0));
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(88,166,255,0.14)';
+  ctx.fill();
+  // stroke the line (redraw path without the closing baseline)
+  ctx.beginPath();
+  pts.forEach((p, i) => { const x = X(p.t), y = Y(p.cpu); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.strokeStyle = '#58a6ff';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  // current point dot
+  ctx.beginPath();
+  ctx.arc(X(last.t), Y(last.cpu), 2.6, 0, Math.PI * 2);
+  ctx.fillStyle = '#58a6ff';
+  ctx.fill();
+}
+
+/* ---------- cards ---------- */
+
+function procBits(svc) {
+  if (!svc.proc) return '';
+  const p = svc.proc;
+  const title = p.source === 'host' ? `host procs: ${p.pids}` : 'docker stats';
+  return `<span title="${esc(title)}">CPU <b>${fmtPct(p.cpuPct)}</b> · MEM <b>${fmtMb(p.memMb)}</b></span>`;
+}
+
+function hiddenNote(svc) {
+  if (svc.hiddenReason === 'offline') {
+    const days = svc.downSince ? ((Date.now() - Date.parse(svc.downSince)) / 86400000).toFixed(1) : null;
+    return `auto-hidden · offline ${days ? `for ${days} days` : ''}`;
+  }
+  return 'hidden manually';
+}
+
+function cardHtml(svc) {
+  let httpBadge;
+  if (svc.http.status === null) {
+    httpBadge = `<span class="badge err" title="${esc(svc.http.error)}">no response</span>`;
+  } else {
+    const cls = svc.http.status < 400 ? 'ok' : 'warn';
+    httpBadge = `<span class="badge ${cls}">HTTP ${svc.http.status}</span>`;
+  }
+  const containerBadge = svc.containerState
+    ? `<span class="badge ${svc.containerState === 'running|healthy' || svc.containerState === 'running' ? 'ok' : 'warn'}">docker ${esc(svc.containerState.replace('|', ' / '))}</span>`
+    : `<span class="badge">host</span>`;
+  const actions = svc.hidden
+    ? `<button class="btn primary" data-unhide="${esc(svc.name)}">Unhide</button>
+       <a class="btn ghost" href="${esc(svc.url)}" target="_blank" rel="noopener">Open ↗</a>`
+    : `<a class="btn primary" href="${esc(svc.url)}" target="_blank" rel="noopener">Open ↗</a>
+       <button class="btn ghost" data-hide="${esc(svc.name)}" title="Move to the Hidden tab">Hide</button>`;
+  return `
+    <div class="card ${svc.level}${svc.hidden ? ' dim' : ''}">
+      <div class="card-top">
+        <span class="led ${svc.level}"></span>
+        <div>
+          <h2>${esc(svc.name)}</h2>
+          ${svc.description ? `<div class="desc">${esc(svc.description)}</div>` : ''}
+          ${svc.hidden ? `<div class="hidden-note">${esc(hiddenNote(svc))}</div>` : ''}
+        </div>
+      </div>
+      <a class="url" href="${esc(svc.url)}" target="_blank" rel="noopener">${esc(svc.url)}</a>
+      <div class="metrics">
+        ${httpBadge}
+        ${svc.http.status !== null ? `<span><b>${svc.http.ms}</b> ms</span>` : ''}
+        ${containerBadge}
+        <span>port <b>${svc.port}</b></span>
+        ${procBits(svc)}
+      </div>
+      <div class="card-actions">${actions}</div>
+    </div>`;
+}
+
+/* ---------- containers table ---------- */
+
+function renderContainers() {
+  const box = $('containers');
+  if (!lastDocker) { box.innerHTML = '<div class="empty">Loading containers…</div>'; return; }
+  const cs = lastDocker.containers;
+  const totCpu = cs.reduce((a, c) => a + (c.cpuPct || 0), 0);
+  const totMem = cs.reduce((a, c) => a + (c.memMb || 0), 0);
+  const rows = cs.map((c) => `
+    <tr>
+      <td class="name">${esc(c.name)}</td>
+      <td class="muted">${esc(c.image)}</td>
+      <td><span class="badge ${c.state === 'running' ? 'ok' : 'err'}">${esc(c.status)}</span></td>
+      <td class="num">${fmtPct(c.cpuPct)}</td>
+      <td class="num">${fmtMb(c.memMb)}${c.memPct != null ? ` <span class="muted">(${c.memPct.toFixed(1)}%)</span>` : ''}</td>
+      <td class="muted mono">${esc(c.netIO || '—')}</td>
+      <td class="muted mono">${esc(c.ports || '—')}</td>
+    </tr>`).join('');
+  box.innerHTML = `
+    <table class="ctable">
+      <thead><tr>
+        <th>Container</th><th>Image</th><th>Status</th>
+        <th class="num">CPU</th><th class="num">Memory</th><th>Net I/O</th><th>Ports</th>
+      </tr></thead>
+      <tbody>${rows || ''}</tbody>
+    </table>`.replace('<tbody></tbody>', '<tbody><tr><td colspan="7" class="empty">No running containers</td></tr></tbody>');
+  $('listSummary').textContent = `${cs.length} running · containers total CPU ${totCpu.toFixed(1)}% · memory ${fmtMb(totMem)}`;
+}
+
+/* ---------- main render ---------- */
+
+function setTab(tab) {
+  activeTab = tab;
+  localStorage.setItem('mp-tab', tab);
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  if (tab === 'containers') refresh(); else render();
+}
+
+function render() {
+  const data = lastHealth;
+  if (!data) return;
+  const host = data.host;
+
+  // header
+  const tsDisplay = host.tsDns || host.tsIp;
+  $('tsip').textContent = tsDisplay ? `tailnet ${tsDisplay}` : 'tailnet offline';
+  const s = data.summary;
+  const sum = $('summary');
+  const hideSuffix = s.hidden ? ` · ${s.hidden} hidden` : '';
+  if (s.down > 0) { sum.textContent = `${s.down} down / ${s.total - s.hidden}${hideSuffix}`; sum.className = 'pill down'; }
+  else if (s.degraded > 0) { sum.textContent = `${s.degraded} degraded / ${s.total - s.hidden}${hideSuffix}`; sum.className = 'pill degraded'; }
+  else { sum.textContent = `all ${s.total - s.hidden} up${hideSuffix}`; sum.className = 'pill up'; }
+  $('updated').textContent = 'updated ' + new Date(data.generatedAt).toLocaleTimeString();
+  $('interval').textContent = data.refreshSeconds;
+  $('cntServices').textContent = `(${s.total - s.hidden})`;
+  $('cntHidden').textContent = `(${s.hidden})`;
+  $('cntContainers').textContent = host.dockerRunning != null ? `(${host.dockerRunning})` : '';
+
+  // host stats
+  const memPct = host.memTotalMb ? Math.round(100 * host.memUsedMb / host.memTotalMb) : 0;
+  const stats = [
+    ['host', `${esc(host.hostname)} <small>(${esc(host.platform)})</small>`],
+    ['uptime', fmtUptime(host.uptimeSec)],
+    ['cpu', `${fmtPct(host.cpuPct)} <small>(${host.cpuCores} cores)</small>`],
+    ['load', `${host.load[1]} <small>15m avg</small>`],
+    ['memory', `${host.memUsedMb} / ${host.memTotalMb} MB <small>(${memPct}%)</small>`],
+    ['disk /', host.disk ? `${host.disk.usedPct}% used` : '—'],
+  ];
+  $('hoststats').innerHTML = stats.map(([k, v]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+  // graph
+  $('cpuNow').textContent = fmtPct(host.cpuPct);
+  $('cpuAvg').textContent = host.cpuAvg30 != null ? `30-min avg ${host.cpuAvg30.toFixed(1)}%` : '';
+  drawGraph();
+
+  // tabs content
+  const grid = $('grid');
+  const cont = $('containers');
+  if (activeTab === 'containers') {
+    grid.style.display = 'none';
+    cont.style.display = '';
+    renderContainers();
+    return;
+  }
+  cont.style.display = 'none';
+  grid.style.display = '';
+  const svcList = activeTab === 'hidden' ? data.services.filter((x) => x.hidden) : data.services.filter((x) => !x.hidden);
+  if (!svcList.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${activeTab === 'hidden' ? 'Nothing hidden — use the Hide button on a card, and services offline for several days land here automatically.' : 'No visible services.'}</div>`;
+    $('listSummary').textContent = '';
+  } else {
+    grid.innerHTML = svcList.map(cardHtml).join('');
+    $('listSummary').textContent = activeTab === 'hidden'
+      ? `${svcList.length} hidden · services auto-hide after ${data.autoHideDays} days offline` : '';
+  }
+
+  showErr(null);
+}
+
+function showErr(msg) {
+  const box = $('errbox');
+  if (msg) { box.textContent = msg; box.style.display = 'block'; }
+  else box.style.display = 'none';
+}
+
+async function refresh() {
+  try {
+    const jobs = [
+      fetch('/api/health', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+      fetch('/api/history', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+    ];
+    if (activeTab === 'containers') jobs.push(fetch('/api/docker', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)));
+    const [h, hist, dock] = await Promise.all(jobs);
+    lastHealth = h;
+    lastHistory = hist;
+    if (dock) lastDocker = dock;
+    render();
+    countdown = h.refreshSeconds;
+  } catch (e) {
+    showErr('Failed to reach dashboard API: ' + e.message);
+    countdown = 10;
+  }
+}
+
+/* ---------- events ---------- */
+
+$('grid').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-hide],[data-unhide]');
+  if (!btn) return;
+  const name = btn.dataset.hide || btn.dataset.unhide;
+  const hidden = Boolean(btn.dataset.hide);
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/hide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, hidden }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    countdown = 1;
+  } catch (err) {
+    showErr('Hide toggle failed: ' + err.message);
+    btn.disabled = false;
+  }
+});
+
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$('refresh').addEventListener('click', () => { countdown = 1; });
+window.addEventListener('resize', drawGraph);
+
+if (activeTab !== 'services') setTab(activeTab);
+refresh();
+(function tick() {
+  if (timer === null) timer = setInterval(tick, 1000);
+  countdown -= 1;
+  if (countdown <= 0) refresh();
+})();
+</script>
+</body>
+</html>

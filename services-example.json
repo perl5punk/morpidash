@@ -1,0 +1,46 @@
+{
+  "host": "0.0.0.0",
+  "port": 9090,
+  "refreshSec": 20,
+  "auto_hide_after_days": 3,
+  "services": [
+    {
+      "name": "Example Web App",
+      "port": 3001,
+      "path": "/",
+      "source": "docker",
+      "container": "example-web-1",
+      "description": "A dockerized web application",
+      "homepage": "/"
+    },
+    {
+      "name": "Example API",
+      "port": 8001,
+      "tailnetPort": 8081,
+      "path": "/health",
+      "source": "docker",
+      "container": "example-api-1",
+      "description": "API with a health endpoint; exposed on tailnet port 8081",
+      "homepage": "/docs"
+    },
+    {
+      "name": "Proxy From Another Host",
+      "port": 8100,
+      "backendHost": "192.0.2.7",
+      "path": "/",
+      "source": "docker",
+      "container": "tailscale",
+      "description": "Service reachable via a different LAN address (backendHost)",
+      "homepage": "/"
+    },
+    {
+      "name": "Host Process Service",
+      "port": 11434,
+      "path": "/api/tags",
+      "source": "host",
+      "procPattern": "llama-runtime",
+      "description": "Process running directly on the host; procPattern enables CPU/mem via /proc",
+      "homepage": "/"
+    }
+  ]
+}
